@@ -1,0 +1,16 @@
+{
+  "name": "openmagic-stack-agent",
+  "description": "Lets an AI agent play in a seat of OpenMagic Stack",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node test.mjs"
+  },
+  "optionalDependencies": {
+    "@anthropic-ai/sdk": "^1.25.0"
+  }
+}
