@@ -1,7 +1,7 @@
 // A seat at the table for an AI agent. It turns each decision into a text, asks
 // the agent, and turns the answer back into the number of an option. It works in
 // browsers and in Node, and does not know which agent answers.
-import { autoChoice, kindOf } from '../../web/game.js'
+import { autoChoice, kindOf } from './web/game.js'
 import { describeTable, isSeries, menu, playerName, question } from './describe.js'
 
 /** What an answer looks like, for agents that can be held to a JSON schema. */
@@ -76,7 +76,7 @@ export class AgentPlayer {
   }
 
   /**
-   * update: an update of a session (docs/SESSION.md) with a decision for this seat.
+   * update: an update of a session (docs/SESSION.md of the engine) with a decision for this seat.
    * Resolves to {option, why, problem}. `option` is null if the agent gave no
    * useful answer; then somebody else has to decide, such as a built-in bot.
    * `why` is there if the agent was asked, `problem` if something went wrong.

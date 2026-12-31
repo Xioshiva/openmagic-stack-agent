@@ -1,20 +1,21 @@
-// Tests the addon without any AI: node addons/agent/test.mjs
-// Needs crates/wasm/build.sh web, and for the terminal program cargo build -p rules-cli.
+// Tests the addon without any AI: node test.mjs
+// Needs web/engine/crates/wasm/build.sh web, and for the terminal program
+// cargo build --manifest-path web/engine/Cargo.toml -p rules-cli.
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { spawnSync } from 'node:child_process'
 import { createServer, request as httpRequest } from 'node:http'
-import init, * as engine from '../../crates/wasm/pkg/rules_wasm.js'
-import { choiceOf, kindOf, Table } from '../../web/game.js'
-import starter from '../../web/packs/starter.js'
-import real from '../../web/packs/real.js'
+import init, * as engine from './web/engine/crates/wasm/pkg/rules_wasm.js'
+import { choiceOf, kindOf, Table } from './web/game.js'
+import starter from './web/packs/starter.js'
+import real from './web/packs/real.js'
 import { connect, readArguments } from './agents.js'
 import { AgentPlayer } from './player.js'
 import { serve } from './server.js'
 
 const path = name => new URL(name, import.meta.url)
-await init({ module_or_path: await readFile(path('../../crates/wasm/pkg/rules_wasm_bg.wasm')) })
+await init({ module_or_path: await readFile(path('./web/engine/crates/wasm/pkg/rules_wasm_bg.wasm')) })
 
 /** Reads a question like an agent does, and answers with `pick(numbers, prompt)`. */
 const reader = pick => async ({ prompt }) => {
@@ -216,7 +217,7 @@ const question = { instructions: 'Play.', prompt: '\nDecide: x\n1: y', level: 'q
     assert.equal(body.output_config.effort, 'low')
     assert.equal(body.output_config.format.type, 'json_schema')
     await assert.rejects(claude.ask({ ...question, instructions: 'Refuse.' }), /refusal/)
-  } else console.log('skipped: Claude, because "npm install" was not run in addons/agent')
+  } else console.log('skipped: Claude, because "npm install" was not run')
   fake.close()
 
   const program = await connect({ kind: 'command', line: 'cat' })
@@ -243,15 +244,19 @@ const question = { instructions: 'Play.', prompt: '\nDecide: x\n1: y', level: 'q
   assert.equal((await post({ host: `example.com:${port}` })).status, 403)
   assert.equal((await post({ 'content-type': 'text/plain' })).status, 415)
   for (const [file, status] of [
-    ['/web/', 200], ['/web/main.js', 200], ['/addons/agent/web.js', 200], ['/crates/wasm/pkg/rules_wasm_bg.wasm', 200],
-    ['/', 302], ['/web/none.js', 404], ['/Cargo.toml', 404], ['/web/../Cargo.toml', 404], ['/web/%2e%2e/Cargo.toml', 404],
-    ['/web/..%2fCargo.toml', 404], ['/.git/config', 404], ['/addons/agent/node_modules/x', 404],
+    ['/web/', 200], ['/web/main.js', 200], ['/web/packs/index.js', 200], ['/start.js', 200], ['/web.js', 200],
+    ['/web/engine/crates/wasm/pkg/rules_wasm_bg.wasm', 200], ['/web/engine/crates/cards/data/magic/cards.jsonl', 200],
+    ['/', 302], ['/web/none.js', 404], ['/server.js', 404], ['/package.json', 404], ['/web/../package.json', 404],
+    ['/web/%2e%2e/package.json', 404], ['/web/..%2fpackage.json', 404], ['/web/engine/Cargo.toml', 404],
+    ['/.git/config', 404], ['/web/.git', 404], ['/web/.gitmodules', 404], ['/node_modules/x', 404],
   ]) assert.equal((await send({ path: file })).status, status, file)
+  // The page starts with the agent in its menu.
+  assert((await send({ path: '/web/' })).body.includes('src="../start.js"'))
   server.close()
 }
 
 // The terminal program starts cli.js and plays with it.
-const program = ['release', 'debug'].map(p => path(`../../target/${p}/rules-cli`)).find(p => existsSync(p))
+const program = ['release', 'debug'].map(p => path(`web/engine/target/${p}/rules-cli`)).find(p => existsSync(p))
 if (program) {
   const play = (...args) => spawnSync(program.pathname, ['--seed', '9', '--b', `cmd:node ${path('cli.js').pathname} ${args.join(' ')}`], { encoding: 'utf8' })
   const good = play('--thoughts', 'stand-in')

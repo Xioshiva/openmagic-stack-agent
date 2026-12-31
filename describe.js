@@ -1,6 +1,6 @@
 // Writes down what a player sees, for a language model to read. Pure text work:
 // nothing here knows who reads it.
-import { choiceOf, kindOf } from '../../web/game.js'
+import { choiceOf, kindOf } from './web/game.js'
 
 const words = s => s.replace(/_/g, ' ')
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`

@@ -13,7 +13,7 @@ const efforts = { quick: 'low', normal: 'medium', careful: 'high' }
 async function claude({ model }) {
   if (!model) throw new Error('claude needs --model NAME')
   const sdk = await import('@anthropic-ai/sdk').catch(() => {
-    throw new Error('Anthropic\'s package is missing. Run "npm install" in addons/agent')
+    throw new Error('Anthropic\'s package is missing. Run "npm install" in the folder of this program')
   })
   const Anthropic = sdk.default
   let client

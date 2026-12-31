@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Lets an AI agent play in the terminal program, which starts this file for each
-// game: rules-cli play --b "cmd:node addons/agent/cli.js claude-code"
-// See docs/BOTS.md for the messages.
+// game: rules-cli play --b "cmd:node /path/to/cli.js claude-code"
+// See docs/BOTS.md of the engine for the messages.
 import { createInterface } from 'node:readline'
 import { connect, readArguments, usage } from './agents.js'
 import { AgentPlayer } from './player.js'
@@ -29,7 +29,7 @@ try {
   name = agent.name
   player = new AgentPlayer({ ...options, ask: agent.ask })
 } catch (e) {
-  say(`${e.message}\n\nnode addons/agent/cli.js [--thoughts] [OPTIONS] AGENT\n\n${usage}\n  --thoughts                        print the agent's reasons`)
+  say(`${e.message}\n\nnode cli.js [--thoughts] [OPTIONS] AGENT\n\n${usage}\n  --thoughts                        print the agent's reasons`)
   process.exit(1)
 }
 

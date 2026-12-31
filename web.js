@@ -1,4 +1,4 @@
-// Lets an AI agent play in the game page (web/). The page never holds a key. It
+// Lets an AI agent play in the game page (the submodule web/). The page never holds a key. It
 // asks through whichever of these is there:
 // - Claude itself, when the page is published as an artifact on claude.ai. This
 //   uses the account of whoever has the page open, and asks them first.
@@ -48,7 +48,7 @@ async function findAgent() {
   if (sample) return { ask: askClaude(sample) }
   const server = await fetch('/agent').then(r => (r.ok ? r.json() : null)).catch(() => null)
   if (server?.agent) return { ...server.options, ask: askServer }
-  throw new Error('There is no AI agent here. addons/agent/README.md says how to start one on your computer.')
+  throw new Error('There is no AI agent here. https://github.com/Xioshiva/openmagic-stack-agent says how to start one on your computer.')
 }
 
 const player = (name, level) => ({
