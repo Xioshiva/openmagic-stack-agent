@@ -209,7 +209,7 @@ function optionText(update, option) {
   const [kind, value] = choice
   if (kind === 'pass') return passText(update)
   if (kind === 'done') {
-    return { declare_attackers: 'No more attackers', declare_blockers: 'No more blockers' }[kindOf(decision)[0]] ?? 'Take nothing more'
+    return { declare_attackers: 'No more attackers', declare_blockers: 'No more blockers', form_bands: 'No more bands' }[kindOf(decision)[0]] ?? 'Take nothing more'
   }
   if (kind === 'target' && value.player === view.viewer) return `${option.text} (you)`
   if (kind === 'mode') return view.announcing?.body.modes[value]?.text || option.text
