@@ -14,8 +14,8 @@ const keyword = k => {
 
 /** Every card that the player can see, wherever it is. */
 function visible(view) {
-  return [...view.battlefield, ...view.hand, ...view.looking_at, ...view.exile,
-    ...view.players.flatMap(p => [...p.graveyard, ...p.command])]
+  return [...view.battlefield, ...view.hand, ...view.looking_at, ...view.exile, ...view.sideboard ?? [],
+    ...view.players.flatMap(p => [...p.graveyard, ...p.command, ...p.companion ? [p.companion] : []])]
 }
 
 const size = c => (c.now.power === null ? '' : `${c.now.power}/${c.now.toughness}`)
@@ -144,6 +144,7 @@ class Table {
       ...this.rows(others.filter(c => is(c, 'creature')), c => this.permanent(c)),
       ...this.rows(others.filter(c => !is(c, 'creature')), c => this.permanent(c)),
       ...(p.command.length ? ['  Command zone:', ...this.rows(p.command, printed).map(r => `  ${r}`)] : []),
+      ...(p.companion ? ['  Companion, outside the game:', ...this.rows([p.companion], printed).map(r => `  ${r}`)] : []),
       ...(p.graveyard.length ? [`  Graveyard: ${namesOf(p.graveyard)}`] : []),
       ...(exile.length ? [`  Exile: ${namesOf(exile)}`] : []),
     ]
@@ -157,6 +158,15 @@ class Table {
       return `  ${i.name}: ${what} of ${this.who(i.controller)}${targets}${x}${this.text(i.name, i.text)}`
     })
     return items.length ? ['Stack, the top one resolves first:', ...items] : []
+  }
+
+  /** A player whose decisions the viewer makes. */
+  controlled(p) {
+    const hand = this.view.looking_at.filter(c => c.zone === 'hand' && c.owner === p.id)
+    return [
+      `  You control ${playerName(p.id)} for now and make their decisions, with their cards and mana. Their hand:`,
+      ...(hand.length ? this.rows(hand, printed).map(r => `  ${r}`) : ['    empty']),
+    ]
   }
 
   announcing() {
@@ -182,6 +192,7 @@ export function describeTable(update) {
     ...t.player(view.players[view.viewer]),
     '  Your hand:',
     ...(view.hand.length ? t.rows(view.hand, printed).map(r => `  ${r}`) : ['    empty']),
+    ...others.filter(p => p.controlled_by === view.viewer).flatMap(p => t.controlled(p)),
     '',
     ...t.stack(),
     ...t.announcing(),
@@ -228,12 +239,18 @@ const series = ['declare_attackers', 'declare_blockers', 'discard', 'sacrifice',
 export const isSeries = decision => series.includes(kindOf(decision)[0])
 
 /** The engine asks for one card at a time, but the agent may name them all. */
-export const question = decision => ({
+export const question = decision => {
+  const plain = simple[kindOf(decision)[0]]
+  if (!plain) return decision.question
+  return (decision.acts_for ?? null) === null ? plain : `For ${playerName(decision.acts_for)}: ${plain}`
+}
+
+const simple = {
   declare_attackers: 'Which creatures attack?',
   declare_blockers: 'Which creatures block?',
-  to_bottom: 'Which of these cards go to the bottom of your library?',
-  to_graveyard: 'Which of these cards go to your graveyard?',
-}[kindOf(decision)[0]] ?? decision.question)
+  to_bottom: 'Which of these cards go to the bottom of the library?',
+  to_graveyard: 'Which of these cards go to the graveyard?',
+}
 
 /**
  * The options worth showing, each with the number that the player answers with:
