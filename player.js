@@ -2,7 +2,7 @@
 // the agent, and turns the answer back into the number of an option. It works in
 // browsers and in Node, and does not know which agent answers.
 import { autoChoice, kindOf } from './web/game.js'
-import { describeTable, isSeries, menu, playerName, question } from './describe.js'
+import { describeShown, describeTable, isSeries, menu, playerName, question } from './describe.js'
 
 /** What an answer looks like, for agents that can be held to a JSON schema. */
 export const answerSchema = {
@@ -84,6 +84,8 @@ export class AgentPlayer {
   async choose(update) {
     this.events.push(...update.events.map(e => e.text).filter(Boolean))
     const { options } = update.decision
+    // Nothing to decide, so the agent is not asked. It gets the cards with its next question.
+    if (kindOf(update.decision)[0] === 'look') this.events.push(describeShown(update))
     const clear = this.planned(update) ?? (options.length === 1 ? options[0] : autoChoice(update, { stops: this.stops, autoPay: 'always' }))
     if (clear) return { option: clear.index }
     const list = menu(update)

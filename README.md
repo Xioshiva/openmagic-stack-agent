@@ -117,6 +117,7 @@ account of whoever has the page open, and asks them first. Card pictures can't l
 - The agent answers with a reason, the option and new notes, as JSON. The notes are all that it
   remembers.
 - It names all attackers or blockers in one answer, although the engine asks for them one by one.
+- Cards that an effect shows it come with its next question, because the engine shows them only once.
 - It is not asked when there is only one option, when nothing useful can be done, or to pay mana.
   The engine pays by itself, which is sometimes not how an expert would do it.
 - Its answers are numbers from a list, so text on a card or a player's name can at worst make it play badly.
