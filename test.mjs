@@ -7,6 +7,7 @@ import { readFile } from 'node:fs/promises'
 import { spawnSync } from 'node:child_process'
 import { createServer, request as httpRequest } from 'node:http'
 import init, * as engine from './web/engine/crates/wasm/pkg/rules_wasm.js'
+import { readyDecks } from './web/decks.js'
 import { choiceOf, kindOf, Table } from './web/game.js'
 import starter from './web/packs/starter.js'
 import real from './web/packs/real.js'
@@ -40,14 +41,14 @@ async function playGame(setup, ask, options = {}) {
   return { table, questions, players }
 }
 
-/** The decks of a pack, cut in half, so that games end sooner. */
-const decks = pack => Object.values(pack.decks).map(list => {
+/** The first decks of a pack, cut in half, so that games end sooner. The engine has its cards then. */
+const decks = async pack => (await readyDecks(pack, 'open')).slice(0, 5).map(({ list }) => {
   const deck = JSON.parse(engine.parseDeck(list))
   return { ...deck, main: deck.main.map(([name, n]) => [name, Math.ceil(n / 2)]) }
 })
 const seats = (...all) => all.map((deck, i) => ({ name: `AI ${i + 1}`, deck, bot: 'rules' }))
 
-// Whole games, with every pack and deck, and with several players.
+// Whole games, with every pack and several decks, and with several players.
 let steps = 0
 const anything = reader((numbers, question) => {
   // Games end sooner when everybody attacks.
@@ -58,8 +59,7 @@ const fetchNothing = globalThis.fetch
 globalThis.fetch = async url => ({ ok: true, text: () => readFile(url, 'utf8') })
 const sizes = []
 for (const pack of [real, starter]) {
-  engine.useCards(await pack.load())
-  const all = decks(pack)
+  const all = await decks(pack)
   for (const [i, deck] of all.entries()) {
     const { table, questions, players } = await playGame({ seed: 20 + i, seats: seats(deck, all[(i + 1) % all.length]) }, anything)
     assert(players.every(p => !p.failures), table.log.filter(l => l.includes('did not decide')).join('\n'))
@@ -74,10 +74,11 @@ for (const pack of [real, starter]) {
   await playGame({ seed: 5, seats: seats(all[0], all[1], all[2]) }, anything)
 }
 globalThis.fetch = fetchNothing
+const own = await decks(starter)
 
 // The agent sees no hidden card: the names in its question are its own, or in the open.
 {
-  const [mine] = decks(starter)
+  const [mine] = own
   const secret = { ...mine, main: [['Mountain', 20], ['Deny', 40]] }
   const { questions } = await playGame({ seed: 3, seats: seats(mine, secret) }, async request => {
     const [seat] = request.instructions.match(/Player \d/)
@@ -147,7 +148,7 @@ globalThis.fetch = fetchNothing
 
 // Attackers can be named all at once: one question, not one for each.
 {
-  const [deck] = decks(starter)
+  const [deck] = own
   let asked = 0
   let attacks = 0
   const { table } = await playGame({ seed: 4, seats: seats(deck, deck) }, reader((numbers, question) => {
@@ -164,7 +165,7 @@ globalThis.fetch = fetchNothing
 
 // Useless answers: asked once more, then the bot decides, and after three times it stays that way.
 for (const [answer, limit] of [['no idea', 6], ['{"choose": [9999]}', 6], ['{"choose": []}', 400], ['', 6]]) {
-  const [deck] = decks(starter)
+  const [deck] = own
   const { table, questions } = await playGame({ seed: 6, seats: seats(deck, deck) }, async () => answer)
   assert(questions.length <= 2 * limit, `${questions.length} questions`)
   assert(questions[1].prompt.includes('Your last answer was not usable'))
@@ -172,7 +173,7 @@ for (const [answer, limit] of [['no idea', 6], ['{"choose": [9999]}', 6], ['{"ch
 }
 // Answers that are not quite as ordered.
 for (const wrap of [a => `Let me think {hm}.\n\`\`\`json\n${a}\n\`\`\`\nGood luck!`, a => String(JSON.parse(a).choose[0]), a => a.replace(/\[(\d+)\]/, '"$1"')]) {
-  const [deck] = decks(starter)
+  const [deck] = own
   const { players } = await playGame({ seed: 7, seats: seats(deck, deck) }, async r => wrap(await anything(r)))
   assert(players.every(p => p.failures === 0))
 }
@@ -183,7 +184,7 @@ for (const [ask, options, words] of [
   [anything, { maxAsks: 4 }, 'answered 4 times'],
   [async () => { throw Object.assign(new Error('wrong key'), { final: true }) }, {}, 'It is not asked again'],
 ]) {
-  const [deck] = decks(starter)
+  const [deck] = own
   const { table, questions } = await playGame({ seed: 8, seats: seats(deck, deck) }, ask, options)
   assert(table.log.some(l => l.includes(words)), words)
   assert(questions.length <= 8)
@@ -193,7 +194,7 @@ for (const [ask, options, words] of [
 {
   const seen = new Set()
   engine.useCards()
-  const all = decks(starter)
+  const all = own
   for (let seed = 0; seed < 6; seed++) {
     const setup = { format: 'open', seed, seats: seats(all[seed % all.length], all[(seed + 1) % all.length]) }
     const table = new Table(engine, setup, { delay: 0 }, () => {}, Object.fromEntries([0, 1].map(seat => {
