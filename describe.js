@@ -199,6 +199,18 @@ export function describeTable(update) {
   ].join('\n').trimEnd()
 }
 
+/** The cards that an effect lets the player look at. Later updates do not hold them any more. */
+export function describeShown(update) {
+  const { view, decision } = update
+  const t = new Table(update)
+  const places = new Map()
+  for (const c of view.looking_at) {
+    const place = `In ${c.owner === view.viewer ? 'your' : `${playerName(c.owner)}'s`} ${words(c.zone)}`
+    places.set(place, [...(places.get(place) ?? []), c])
+  }
+  return [decision.question, ...[...places].flatMap(([place, cards]) => [`  ${place}:`, ...t.rows(cards, printed).map(r => `  ${r}`)])].join('\n')
+}
+
 /** Id of the card an option is about. */
 function objectOf([kind, value]) {
   if (['play_land', 'cast', 'object'].includes(kind)) return value
