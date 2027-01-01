@@ -109,6 +109,42 @@ globalThis.fetch = fetchNothing
   engine.useCards()
 }
 
+// Cards that an effect shows: the agent is not asked about them, but its next question holds them.
+{
+  engine.useCards(JSON.stringify([
+    { name: 'Forest', types: ['land'], supertypes: ['basic'], subtypes: ['Forest'], abilities: [{ activated: { cost: ['tap'], do: { effects: [{ add_mana: { mana: ['{G}'] } }] } } }], text: 'Tap: add {G}.' },
+    {
+      name: 'Quick Glance', cost: '{G}', types: ['sorcery'], text: 'Look at the hand of target opponent.',
+      spell: { effects: [{ look_at: { cards_in: { zone: 'hand', who: { target: 0 } } } }], targets: [{ what: { player: 'opponent' } }] },
+    },
+    { name: 'Shy Giant', cost: '{9}', types: ['creature'], power: 9, toughness: 8, text: 'It hides.' },
+  ]))
+  const mine = { main: [['Forest', 20], ['Quick Glance', 20]] }
+  const shy = { main: [['Forest', 20], ['Shy Giant', 20]] }
+  const prompts = { 1: [], 2: [] }
+  let shown = 0
+  const ask = async request => {
+    prompts[request.instructions.match(/Player (\d)/)[1]].push(request.prompt)
+    return reader((numbers, question) => [Number(question.match(/^(\d+): (Play|Cast)/m)?.[1] ?? numbers[0])])(request)
+  }
+  const players = [mine, shy].map(deck => new AgentPlayer({ deck, ask }))
+  const watched = {
+    choose(update) {
+      if (kindOf(update.decision)[0] === 'look') shown++
+      return players[0].choose(update)
+    },
+  }
+  const table = new Table(engine, { format: 'open', seed: 3, seats: seats(mine, shy) }, { delay: 0 }, () => {}, { 0: watched, 1: players[1] })
+  await table.run()
+  const told = prompts[1].filter(p => p.includes('- Quick Glance shows you these cards.\n  In Player 2\'s hand:\n'))
+  assert(shown > 2 && told.length === shown, `${told.length} of ${shown}`)
+  assert(told.some(p => /\n    .*Shy Giant #\d+.*: \{9\}, creature, 9\/8 \[It hides\.\]/.test(p)), told[0])
+  // Only then, and only to the player who looked.
+  assert(prompts[1].some(p => !p.includes('Shy Giant')))
+  assert(!prompts[2].some(p => p.includes('shows you these cards')))
+  engine.useCards()
+}
+
 // Attackers can be named all at once: one question, not one for each.
 {
   const [deck] = decks(starter)
